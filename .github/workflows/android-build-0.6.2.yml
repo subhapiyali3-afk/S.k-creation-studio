@@ -1,3 +1,4 @@
+
 name: Build S.K Creation Studio 0.6.2 APK
 
 on:
@@ -14,12 +15,13 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Extract 0.6.2 source
-        run: unzip -q SK_Creation_Studio_0_6_2_Source.zip -d .
+        run: unzip -oq SK_Creation_Studio_0_6_2_Source.zip -d .
 
       - name: Verify required source files and version
         run: |
