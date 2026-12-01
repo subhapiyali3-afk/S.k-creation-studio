@@ -32,6 +32,7 @@ jobs:
         with:
           packages: platform-tools
           accept-android-sdk-licenses: 'true'
+          log-accepted-android-sdk-licenses: 'false'
 
       - name: Install Android SDK packages
         run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
@@ -41,20 +42,10 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Configure Java and Kotlin 17
+      - name: Set Java and Kotlin JVM targets to 17
+        working-directory: sk_creation_studio_mvp
         run: |
-          PROJECT_FILE="$(find . -type f \\( -name settings.gradle.kts -o -name settings.gradle \\) -print -quit)"
-          if [ -z "$PROJECT_FILE" ]; then
-            echo "Android Gradle settings file not found"
-            exit 1
-          fi
-          PROJECT_DIR="$(dirname "$PROJECT_FILE")"
-          APP_GRADLE="$PROJECT_DIR/app/build.gradle.kts"
-          if [ ! -f "$APP_GRADLE" ]; then
-            echo "App Gradle file not found: $APP_GRADLE"
-            exit 1
-          fi
-          cat > "$APP_GRADLE" <<'GRADLE_EOF'
+          cat > app/build.gradle.kts <<'GRADLE_EOF'
           plugins {
               id("com.android.application")
               id("org.jetbrains.kotlin.android")
@@ -79,22 +70,21 @@ jobs:
           }
 
           kotlin {
-              jvmToolchain(17)
+              compilerOptions {
+                  jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+              }
           }
           GRADLE_EOF
-          echo "Updated $APP_GRADLE"
+          echo "Configured app module for Java and Kotlin 17"
 
       - name: Build APK
-        run: |
-          PROJECT_FILE="$(find . -type f \\( -name settings.gradle.kts -o -name settings.gradle \\) -print -quit)"
-          PROJECT_DIR="$(dirname "$PROJECT_FILE")"
-          cd "$PROJECT_DIR"
-          gradle --no-daemon clean assembleDebug
+        working-directory: sk_creation_studio_mvp
+        run: gradle --no-daemon clean assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: SK-Creation-Studio-APK
-          path: '**/build/outputs/apk/debug/*.apk'
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
