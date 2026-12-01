@@ -1,0 +1,68 @@
+name: Build S.K Creation Studio 0.5.0 APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'SK_Creation_Studio_0_5_Manual_Upload_Bundle.zip'
+      - '.github/workflows/android-build-0.5.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract 0.5 source bundle
+        run: |
+          unzip -q SK_Creation_Studio_0_5_Manual_Upload_Bundle.zip -d .build_bundle
+          unzip -q .build_bundle/SK_Creation_Studio_0_5_Manual_Upload/SK_Creation_Studio_0_5_SceneDirector.zip -d .
+
+      - name: Verify 0.5 scene-specific source
+        run: |
+          test -s sk_creation_studio_mvp/app/src/main/java/com/skcreation/studio/MainActivity.kt
+          test -s sk_creation_studio_mvp/app/src/main/assets/index.html
+          grep -q 'markandeya_hug_lingam' sk_creation_studio_mvp/app/src/main/assets/index.html
+          grep -q 'markandeya_yama_arrives' sk_creation_studio_mvp/app/src/main/assets/index.html
+          grep -q 'markandeya_shiva_emerge' sk_creation_studio_mvp/app/src/main/assets/index.html
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: 'true'
+          log-accepted-android-sdk-licenses: 'false'
+
+      - name: Install Android SDK packages
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        working-directory: sk_creation_studio_mvp
+        run: gradle --no-daemon clean assembleDebug
+
+      - name: Verify APK exists
+        run: test -s sk_creation_studio_mvp/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SK-Creation-Studio-0.5.0-APK
+          path: sk_creation_studio_mvp/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
