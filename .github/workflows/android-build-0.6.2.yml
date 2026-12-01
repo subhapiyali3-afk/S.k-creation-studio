@@ -23,6 +23,99 @@ jobs:
       - name: Extract 0.6.2 source
         run: unzip -oq SK_Creation_Studio_0_6_2_Source.zip -d .
 
+      - name: Patch Kotlin compilation errors
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import re
+
+          source = Path("app/src/main/java/com/skcreation/studio/MainActivity.kt")
+          text = source.read_text(encoding="utf-8")
+
+          frame_start = text.index("    private fun drawFrame(")
+          frame_end = text.index("    private fun drawUniqueSet(", frame_start)
+          frame = text[frame_start:frame_end]
+          lines = frame.splitlines(keepends=True)
+          fixed = {"food": 0, "fitness": 0, "health": 0}
+
+          for index, line in enumerate(lines):
+              for key in fixed:
+                  if line.lstrip().startswith(f'"{key}" -> {{'):
+                      lines[index] = line.replace("p.", "paint.").replace(",p)", ",paint)")
+                      fixed[key] += 1
+
+          if any(count != 1 for count in fixed.values()):
+              raise SystemExit(f"Expected one drawing branch per key; found {fixed}")
+
+          frame = "".join(lines)
+          text = text[:frame_start] + frame + text[frame_end:]
+
+          float_fixes = {
+              "1080f+ kotlin.math.sin(local*2+i)*9f":
+                  "1080f+ (kotlin.math.sin(local*2+i)*9f).toFloat()",
+              "1010f+kotlin.math.sin(local*3+i)*7f":
+                  "1010f+(kotlin.math.sin(local*3+i)*7f).toFloat()",
+          }
+
+          for old, new in float_fixes.items():
+              count = text.count(old)
+              if count != 1:
+                  raise SystemExit(f"Expected one occurrence of {old!r}; found {count}")
+              text = text.replace(old, new, 1)
+
+          method_start = text.index("    private fun drawMarkandeyaScene(")
+          method_end = text.index("\n    private fun drawShivling(", method_start)
+          method = text[method_start:method_end]
+          declaration = "        val v=s.visual"
+
+          if method.count(declaration) != 2:
+              raise SystemExit(
+                  "Expected exactly two `val v=s.visual` declarations in drawMarkandeyaScene; "
+                  f"found {method.count(declaration)}"
+              )
+
+          first = method.index(declaration)
+          second = method.index(declaration, first + len(declaration))
+          method = method[:second] + method[second:].replace(
+              declaration, "        val sceneVisual=s.visual", 1
+          )
+
+          selector_start = method.index("        val sceneVisual=s.visual")
+          head, tail = method[:selector_start], method[selector_start:]
+          tail, selector_count = re.subn(
+              r"(?<![A-Za-z0-9_])v==", "sceneVisual==", tail
+          )
+
+          if selector_count < 10:
+              raise SystemExit(
+                  f"Expected at least 10 scene selectors after rename; changed {selector_count}"
+              )
+
+          method = head + tail
+          text = text[:method_start] + method + text[method_end:]
+          source.write_text(text, encoding="utf-8")
+
+          check = source.read_text(encoding="utf-8")
+          assert '"food" -> { roundRect(c,85f,785f,635f,1040f,22f,0xffbf9560.toInt());paint.color=' in check
+          assert "1080f+ (kotlin.math.sin(local*2+i)*9f).toFloat()" in check
+          assert "1010f+(kotlin.math.sin(local*3+i)*7f).toFloat()" in check
+
+          verify_method = check[
+              check.index("    private fun drawMarkandeyaScene("):
+              check.index("\n    private fun drawShivling(")
+          ]
+          assert verify_method.count("        val v=s.visual") == 1
+          assert verify_method.count("        val sceneVisual=s.visual") == 1
+          assert "if(sceneVisual==" in verify_method
+
+          print(
+              "Kotlin fixes applied and verified:",
+              fixed,
+              "Float fixes:", len(float_fixes),
+              "scene selectors:", selector_count,
+          )
+          PYCODE
+
       - name: Verify required source files and version
         run: |
           test -s app/src/main/java/com/skcreation/studio/MainActivity.kt
