@@ -1,4 +1,4 @@
-name: Build S.K Creation APK 0.4
+name: Build S.K Creation APK 0.4.1
 
 on:
   workflow_dispatch:
@@ -23,6 +23,25 @@ jobs:
 
       - name: Verify project source
         run: test -f sk_creation_studio_mvp/app/src/main/java/com/skcreation/studio/MainActivity.kt && test -f sk_creation_studio_mvp/app/src/main/assets/index.html
+
+      - name: Fix Float type in animated forest coordinates
+        working-directory: sk_creation_studio_mvp
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('app/src/main/java/com/skcreation/studio/MainActivity.kt')
+          source = p.read_text()
+          old = 'val x = 24f + i * 108f + kotlin.math.sin(local * 1.2 + i) * 7f'
+          new = 'val x = 24f + i * 108f + (kotlin.math.sin(local.toDouble() * 1.2 + i) * 7.0).toFloat()'
+          if old not in source:
+              raise SystemExit('Expected forest coordinate expression not found; stopping without changing source.')
+          source = source.replace(old, new, 1)
+          p.write_text(source)
+          check = p.read_text()
+          if old in check or new not in check:
+              raise SystemExit('Float conversion patch verification failed.')
+          print('Verified Double-to-Float conversion patch.')
+          PY
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -61,8 +80,8 @@ jobs:
                   applicationId = "com.skcreation.studio"
                   minSdk = 26
                   targetSdk = 35
-                  versionCode = 3
-                  versionName = "0.4.0"
+                  versionCode = 4
+                  versionName = "0.4.1"
               }
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
@@ -87,7 +106,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: SK-Creation-Studio-0.4-APK
+          name: SK-Creation-Studio-0.4.1-APK
           path: sk_creation_studio_mvp/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
