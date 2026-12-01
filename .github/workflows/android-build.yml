@@ -22,9 +22,21 @@ jobs:
         run: unzip -q SK_Creation_Studio_MVP_0_3_Cardboard_MP4.zip -d .
 
       - name: Fix Kotlin crown path typo
+        working-directory: sk_creation_studio_mvp
         run: |
-          sed -i 's/c\\.close()/crown.close()/g' sk_creation_studio_mvp/app/src/main/java/com/skcreation/studio/MainActivity.kt
-          grep -n 'crown.close()' sk_creation_studio_mvp/app/src/main/java/com/skcreation/studio/MainActivity.kt
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('app/src/main/java/com/skcreation/studio/MainActivity.kt')
+          s = p.read_text()
+          old = 'c.close();p.color=0xffd69c47'
+          new = 'crown.close();p.color=0xffd69c47'
+          if old not in s:
+              raise SystemExit('Expected crown path typo was not found; refusing to change unrelated code.')
+          p.write_text(s.replace(old, new, 1))
+          if 'c.close()' in p.read_text():
+              raise SystemExit('Kotlin Path close typo remains.')
+          print('Fixed Path.close() call to crown.close().')
+          PY
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
