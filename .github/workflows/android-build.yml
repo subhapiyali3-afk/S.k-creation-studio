@@ -15,7 +15,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -34,11 +33,9 @@ jobs:
         with:
           packages: platform-tools
           accept-android-sdk-licenses: 'true'
-          log-accepted-android-sdk-licenses: 'false'
 
       - name: Install Android SDK packages
-        run: |
-          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -54,7 +51,15 @@ jobs:
           fi
           PROJECT_DIR="$(dirname "$PROJECT_FILE")"
           cd "$PROJECT_DIR"
-          gradle --no-daemon clean assembleDebug
+          cat > /tmp/force-java-17.gradle <<'EOF'
+          allprojects {
+              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                  sourceCompatibility = '17'
+                  targetCompatibility = '17'
+              }
+          }
+          EOF
+          gradle --no-daemon -I /tmp/force-java-17.gradle clean assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
