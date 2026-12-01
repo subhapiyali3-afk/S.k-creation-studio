@@ -42,7 +42,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Set Java and Kotlin JVM targets to 17
+      - name: Configure Java and Kotlin 17
         working-directory: sk_creation_studio_mvp
         run: |
           cat > app/build.gradle.kts <<'GRADLE_EOF'
@@ -81,10 +81,13 @@ jobs:
         working-directory: sk_creation_studio_mvp
         run: gradle --no-daemon clean assembleDebug
 
+      - name: Verify APK exists
+        run: test -f sk_creation_studio_mvp/app/build/outputs/apk/debug/app-debug.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: SK-Creation-Studio-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: sk_creation_studio_mvp/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
